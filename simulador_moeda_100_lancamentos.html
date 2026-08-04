@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Simulador gráfico de 100 lançamentos consecutivos de uma moeda." />
+  <title>Simulador de Lançamento de Moeda</title>
+
+  <style>
+    :root {
+      --bg-1: #0f172a;
+      --bg-2: #1e293b;
+      --card: rgba(255, 255, 255, 0.09);
+      --card-border: rgba(255, 255, 255, 0.16);
+      --text: #f8fafc;
+      --muted: #cbd5e1;
+      --gold-1: #fde68a;
+      --gold-2: #f59e0b;
+      --gold-3: #92400e;
+      --blue: #38bdf8;
+      --pink: #fb7185;
+      --green: #34d399;
+      --shadow: rgba(0, 0, 0, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top left, rgba(56, 189, 248, 0.22), transparent 34rem),
+        radial-gradient(circle at bottom right, rgba(251, 113, 133, 0.18), transparent 30rem),
+        linear-gradient(135deg, var(--bg-1), var(--bg-2));
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+
+    main {
+      width: min(1050px, 100%);
+    }
+
+    .app {
+      padding: clamp(20px, 4vw, 42px);
+      border: 1px solid var(--card-border);
+      border-radius: 28px;
+      background: var(--card);
+      box-shadow: 0 24px 80px var(--shadow);
+      backdrop-filter: blur(16px);
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 26px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.8rem, 5vw, 3.2rem);
+      letter-spacing: -0.04em;
+    }
+
+    .subtitle {
+      margin: 10px auto 0;
+      max-width: 700px;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    .simulation {
+      display: grid;
+      grid-template-columns: minmax(260px, 0.85fr) minmax(320px, 1.15fr);
+      gap: 28px;
+      align-items: stretch;
+    }
+
+    .panel {
+      border: 1px solid var(--card-border);
+      border-radius: 22px;
+      background: rgba(15, 23, 42, 0.48);
+      padding: 24px;
+    }
+
+    .coin-stage {
+      min-height: 285px;
+      display: grid;
+      place-items: center;
+      perspective: 1000px;
+      overflow: hidden;
+    }
+
+    .coin {
+      width: 168px;
+      aspect-ratio: 1;
+      position: relative;
+      transform-style: preserve-3d;
+      filter: drop-shadow(0 18px 20px rgba(0, 0, 0, 0.35));
+    }
+
+    .coin.tossing {
+      animation: toss 0.55s cubic-bezier(.3, .7, .3, 1);
+    }
+
+    .coin.show-cara {
+      transform: rotateY(0deg);
+    }
+
+    .coin.show-coroa {
+      transform: rotateY(180deg);
+    }
+
+    .face {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      backface-visibility: hidden;
+      border: 8px solid var(--gold-3);
+      background:
+        radial-gradient(circle at 34% 28%, #fff7c2 0 8%, transparent 9%),
+        radial-gradient(circle at 35% 30%, var(--gold-1), var(--gold-2) 58%, #b45309 100%);
+      color: #713f12;
+      font-weight: 900;
+      font-size: 2rem;
+      letter-spacing: 0.05em;
+      box-shadow:
+        inset 0 0 0 5px rgba(255, 255, 255, 0.25),
+        inset 0 0 24px rgba(120, 53, 15, 0.45);
+    }
+
+    .face::after {
+      content: "";
+      position: absolute;
+      inset: 13px;
+      border: 2px dashed rgba(113, 63, 18, 0.45);
+      border-radius: 50%;
+    }
+
+    .back {
+      transform: rotateY(180deg);
+    }
+
+    @keyframes toss {
+      0%   { transform: translateY(0) rotateY(0deg) rotateX(0deg) scale(1); }
+      45%  { transform: translateY(-92px) rotateY(720deg) rotateX(180deg) scale(1.08); }
+      100% { transform: translateY(0) rotateY(1440deg) rotateX(360deg) scale(1); }
+    }
+
+    .current-result {
+      margin-top: 14px;
+      text-align: center;
+      font-size: 1.15rem;
+      min-height: 1.6em;
+      color: var(--muted);
+    }
+
+    .current-result strong {
+      color: var(--text);
+    }
+
+    .controls {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-top: 20px;
+    }
+
+    button {
+      appearance: none;
+      border: 0;
+      border-radius: 14px;
+      padding: 13px 20px;
+      font: inherit;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.18s ease, opacity 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    button:hover:not(:disabled) {
+      transform: translateY(-2px);
+    }
+
+    button:focus-visible {
+      outline: 3px solid white;
+      outline-offset: 3px;
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.55;
+    }
+
+    #startButton {
+      color: #082f49;
+      background: linear-gradient(135deg, #7dd3fc, #38bdf8);
+      box-shadow: 0 10px 25px rgba(56, 189, 248, 0.25);
+    }
+
+    #resetButton {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid var(--card-border);
+    }
+
+    .progress-wrap {
+      margin-bottom: 22px;
+    }
+
+    .progress-labels {
+      display: flex;
+      justify-content: space-between;
+      gap: 20px;
+      margin-bottom: 8px;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .progress-track {
+      height: 12px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.11);
+    }
+
+    .progress-bar {
+      width: 0%;
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, var(--blue), var(--green));
+      transition: width 0.18s ease;
+    }
+
+    .totals {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .stat {
+      min-width: 0;
+      padding: 16px 12px;
+      border-radius: 17px;
+      text-align: center;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+    }
+
+    .stat span {
+      display: block;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    .stat strong {
+      display: block;
+      margin-top: 4px;
+      font-size: clamp(1.45rem, 4vw, 2.15rem);
+    }
+
+    .stat.cara strong {
+      color: var(--blue);
+    }
+
+    .stat.coroa strong {
+      color: var(--pink);
+    }
+
+    .bars {
+      display: grid;
+      gap: 13px;
+      margin-bottom: 21px;
+    }
+
+    .bar-row {
+      display: grid;
+      grid-template-columns: 62px 1fr 54px;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.9rem;
+    }
+
+    .bar-bg {
+      height: 15px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    .bar-fill {
+      width: 0%;
+      height: 100%;
+      border-radius: inherit;
+      transition: width 0.25s ease;
+    }
+
+    #headsBar {
+      background: var(--blue);
+    }
+
+    #tailsBar {
+      background: var(--pink);
+    }
+
+    .history-title {
+      margin: 0 0 10px;
+      font-size: 1rem;
+    }
+
+    .history {
+      display: grid;
+      grid-template-columns: repeat(10, minmax(22px, 1fr));
+      gap: 6px;
+      min-height: 220px;
+      max-height: 260px;
+      overflow-y: auto;
+      padding: 10px;
+      border-radius: 15px;
+      background: rgba(2, 6, 23, 0.38);
+      scrollbar-width: thin;
+    }
+
+    .event {
+      aspect-ratio: 1;
+      display: grid;
+      place-items: center;
+      border-radius: 8px;
+      font-size: 0.72rem;
+      font-weight: 900;
+      animation: appear 0.2s ease both;
+    }
+
+    .event.cara {
+      color: #082f49;
+      background: #7dd3fc;
+    }
+
+    .event.coroa {
+      color: #4c0519;
+      background: #fda4af;
+    }
+
+    @keyframes appear {
+      from { opacity: 0; transform: scale(0.65); }
+      to   { opacity: 1; transform: scale(1); }
+    }
+
+    footer {
+      margin-top: 18px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    @media (max-width: 780px) {
+      .simulation {
+        grid-template-columns: 1fr;
+      }
+
+      .coin-stage {
+        min-height: 255px;
+      }
+    }
+
+    @media (max-width: 470px) {
+      body {
+        padding: 10px;
+      }
+
+      .app,
+      .panel {
+        padding: 17px;
+      }
+
+      .totals {
+        grid-template-columns: 1fr;
+      }
+
+      .history {
+        grid-template-columns: repeat(5, 1fr);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main>
+    <section class="app" aria-labelledby="pageTitle">
+      <header>
+        <h1 id="pageTitle">Simulador de Moeda</h1>
+        <p class="subtitle">
+          Clique em <strong>Iniciar 100 lançamentos</strong>. A moeda será lançada
+          graficamente cem vezes, e os resultados serão totalizados em tempo real.
+        </p>
+      </header>
+
+      <div class="simulation">
+        <section class="panel" aria-label="Área de lançamento da moeda">
+          <div class="coin-stage" aria-live="polite">
+            <div id="coin" class="coin show-cara" aria-label="Moeda mostrando cara">
+              <div class="face front">CARA</div>
+              <div class="face back">COROA</div>
+            </div>
+          </div>
+
+          <div id="currentResult" class="current-result">
+            Pronto para iniciar.
+          </div>
+
+          <div class="controls">
+            <button id="startButton" type="button">Iniciar 100 lançamentos</button>
+            <button id="resetButton" type="button">Reiniciar</button>
+          </div>
+        </section>
+
+        <section class="panel" aria-label="Resultados dos lançamentos">
+          <div class="progress-wrap">
+            <div class="progress-labels">
+              <span>Progresso</span>
+              <span id="progressText">0 de 100</span>
+            </div>
+            <div
+              class="progress-track"
+              role="progressbar"
+              aria-label="Progresso dos lançamentos"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="0"
+            >
+              <div id="progressBar" class="progress-bar"></div>
+            </div>
+          </div>
+
+          <div class="totals">
+            <div class="stat cara">
+              <span>Caras</span>
+              <strong id="headsCount">0</strong>
+            </div>
+            <div class="stat coroa">
+              <span>Coroas</span>
+              <strong id="tailsCount">0</strong>
+            </div>
+            <div class="stat">
+              <span>Total</span>
+              <strong id="totalCount">0</strong>
+            </div>
+          </div>
+
+          <div class="bars" aria-label="Percentuais dos resultados">
+            <div class="bar-row">
+              <span>Cara</span>
+              <div class="bar-bg"><div id="headsBar" class="bar-fill"></div></div>
+              <strong id="headsPercent">0%</strong>
+            </div>
+            <div class="bar-row">
+              <span>Coroa</span>
+              <div class="bar-bg"><div id="tailsBar" class="bar-fill"></div></div>
+              <strong id="tailsPercent">0%</strong>
+            </div>
+          </div>
+
+          <h2 class="history-title">Sequência dos eventos</h2>
+          <div id="history" class="history" aria-label="Histórico dos cem lançamentos"></div>
+        </section>
+      </div>
+
+      <footer>
+        Cada lançamento usa <code>crypto.getRandomValues()</code> quando disponível,
+        com fallback para <code>Math.random()</code>.
+      </footer>
+    </section>
+  </main>
+
+  <script>
+    "use strict";
+
+    const TOTAL_LANCAMENTOS = 100;
+    const INTERVALO_ENTRE_LANCAMENTOS_MS = 145;
+    const DURACAO_ANIMACAO_MS = 520;
+
+    const coin = document.getElementById("coin");
+    const startButton = document.getElementById("startButton");
+    const resetButton = document.getElementById("resetButton");
+    const currentResult = document.getElementById("currentResult");
+    const headsCount = document.getElementById("headsCount");
+    const tailsCount = document.getElementById("tailsCount");
+    const totalCount = document.getElementById("totalCount");
+    const headsPercent = document.getElementById("headsPercent");
+    const tailsPercent = document.getElementById("tailsPercent");
+    const headsBar = document.getElementById("headsBar");
+    const tailsBar = document.getElementById("tailsBar");
+    const progressBar = document.getElementById("progressBar");
+    const progressText = document.getElementById("progressText");
+    const progressTrack = document.querySelector(".progress-track");
+    const history = document.getElementById("history");
+
+    let caras = 0;
+    let coroas = 0;
+    let realizados = 0;
+    let executando = false;
+    let cancelToken = 0;
+
+    function esperar(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function numeroAleatorioSeguro() {
+      if (window.crypto && window.crypto.getRandomValues) {
+        const buffer = new Uint32Array(1);
+        window.crypto.getRandomValues(buffer);
+        return buffer[0] / 4294967296;
+      }
+      return Math.random();
+    }
+
+    function sortearMoeda() {
+      return numeroAleatorioSeguro() < 0.5 ? "cara" : "coroa";
+    }
+
+    function atualizarPainel() {
+      const percentualCaras = realizados ? (caras / realizados) * 100 : 0;
+      const percentualCoroas = realizados ? (coroas / realizados) * 100 : 0;
+      const progresso = (realizados / TOTAL_LANCAMENTOS) * 100;
+
+      headsCount.textContent = caras;
+      tailsCount.textContent = coroas;
+      totalCount.textContent = realizados;
+
+      headsPercent.textContent = `${percentualCaras.toFixed(1)}%`;
+      tailsPercent.textContent = `${percentualCoroas.toFixed(1)}%`;
+      headsBar.style.width = `${percentualCaras}%`;
+      tailsBar.style.width = `${percentualCoroas}%`;
+
+      progressBar.style.width = `${progresso}%`;
+      progressText.textContent = `${realizados} de ${TOTAL_LANCAMENTOS}`;
+      progressTrack.setAttribute("aria-valuenow", String(realizados));
+    }
+
+    function registrarEvento(resultado) {
+      const elemento = document.createElement("div");
+      elemento.className = `event ${resultado}`;
+      elemento.textContent = resultado === "cara" ? "C" : "O";
+      elemento.title = `Lançamento ${realizados}: ${resultado}`;
+      elemento.setAttribute(
+        "aria-label",
+        `Lançamento ${realizados}: ${resultado}`
+      );
+      history.appendChild(elemento);
+      history.scrollTop = history.scrollHeight;
+    }
+
+    function mostrarFace(resultado) {
+      coin.classList.remove("show-cara", "show-coroa");
+      coin.classList.add(resultado === "cara" ? "show-cara" : "show-coroa");
+      coin.setAttribute(
+        "aria-label",
+        resultado === "cara" ? "Moeda mostrando cara" : "Moeda mostrando coroa"
+      );
+    }
+
+    async function animarLancamento(resultado, tokenAtual) {
+      coin.classList.remove("tossing");
+      void coin.offsetWidth;
+      coin.classList.add("tossing");
+
+      await esperar(DURACAO_ANIMACAO_MS);
+
+      if (tokenAtual !== cancelToken) return false;
+
+      mostrarFace(resultado);
+      coin.classList.remove("tossing");
+      return true;
+    }
+
+    async function iniciarSimulacao() {
+      if (executando) return;
+
+      resetar(false);
+      executando = true;
+      startButton.disabled = true;
+      resetButton.disabled = false;
+      const tokenAtual = ++cancelToken;
+
+      for (let i = 1; i <= TOTAL_LANCAMENTOS; i++) {
+        if (tokenAtual !== cancelToken) return;
+
+        currentResult.innerHTML = `Lançando a moeda... <strong>${i}/${TOTAL_LANCAMENTOS}</strong>`;
+        const resultado = sortearMoeda();
+
+        const terminou = await animarLancamento(resultado, tokenAtual);
+        if (!terminou) return;
+
+        realizados++;
+
+        if (resultado === "cara") {
+          caras++;
+        } else {
+          coroas++;
+        }
+
+        registrarEvento(resultado);
+        atualizarPainel();
+
+        currentResult.innerHTML =
+          `Lançamento <strong>${realizados}</strong>: ` +
+          `<strong>${resultado.toUpperCase()}</strong>`;
+
+        await esperar(INTERVALO_ENTRE_LANCAMENTOS_MS);
+      }
+
+      executando = false;
+      startButton.disabled = false;
+
+      const diferenca = Math.abs(caras - coroas);
+      currentResult.innerHTML =
+        `<strong>Simulação concluída!</strong><br>` +
+        `${caras} caras e ${coroas} coroas. Diferença absoluta: ${diferenca}.`;
+    }
+
+    function resetar(cancelarExecucao = true) {
+      if (cancelarExecucao) {
+        cancelToken++;
+      }
+
+      executando = false;
+      caras = 0;
+      coroas = 0;
+      realizados = 0;
+
+      history.replaceChildren();
+      coin.classList.remove("tossing", "show-coroa");
+      coin.classList.add("show-cara");
+      coin.setAttribute("aria-label", "Moeda mostrando cara");
+
+      currentResult.textContent = "Pronto para iniciar.";
+      startButton.disabled = false;
+      resetButton.disabled = false;
+
+      atualizarPainel();
+    }
+
+    startButton.addEventListener("click", iniciarSimulacao);
+    resetButton.addEventListener("click", () => resetar(true));
+
+    atualizarPainel();
+  </script>
+</body>
+</html>
